@@ -5,8 +5,9 @@ import {
   Workers as CloudflareWorkers,
 } from "@alchemy.run/cloudflare";
 import type { InferEnv } from "@alchemy.run/cloudflare";
-import { Stack } from "alchemy";
+import { AlchemyContext, localState, Stack } from "alchemy";
 import { map } from "effect/Effect";
+import { unwrap } from "effect/Layer";
 
 /** Cloudflare Worker generated from the TanStack Start Vite application. */
 export const Website = CloudflareWebsite.Vite("Web", {
@@ -53,14 +54,15 @@ export const Website = CloudflareWebsite.Vite("Web", {
 export type WebsiteEnv = InferEnv<typeof Website>;
 
 /**
- * The local dev command uses Alchemy's isolated dev stage; deploy commands
- * default to a separate live stage. No deploy is run as part of development.
+ * Alchemy dev uses local state. Remote deploys keep their Cloudflare state.
  */
 export default Stack(
   "NetScry",
   {
     providers: providers(),
-    state: state(),
+    state: unwrap(
+      AlchemyContext.pipe(map(({ dev }) => (dev ? localState() : state())))
+    ),
   },
   map(Website, (website) => ({ url: website.url.as<string>() }))
 );
